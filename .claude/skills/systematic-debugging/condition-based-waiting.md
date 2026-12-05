@@ -86,7 +86,7 @@ See `condition-based-waiting-example.ts` in this directory for complete implemen
 **❌ Polling too fast:** `setTimeout(check, 1)` - wastes CPU
 **✅ Fix:** Poll every 10ms
 
-**❌ No timeout:** Loop forever if condition never met
+**❌ No timeout:** Waits without end if the condition is never met
 **✅ Fix:** Always include timeout with clear error
 
 **❌ Stale data:** Cache state before loop

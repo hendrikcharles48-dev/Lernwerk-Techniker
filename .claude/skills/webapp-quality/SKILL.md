@@ -13,7 +13,7 @@ argument-hint: <app-ordner, z. B. kochwerk oder .>
 App-Ordner: $ARGUMENTS (leer = Repo-Wurzel). Erst automatisch messen, dann gezielt lesen. Nichts ändern – nur berichten.
 
 ## 1. Automatisch (Skript)
-`node .claude/skills/webapp-quality/check.mjs <ordner>` ausführen (Ausgabe kurz halten). Gibt es `tools/pruefen/browser.mjs`, zusätzlich dieses laufen lassen. Fehlt Playwright: `npm i -g playwright` und `npx playwright install chromium`; geht das nicht (Netzwerk gesperrt), sagen und nur Abschnitte 2–4 per grep prüfen.
+`node .claude/skills/webapp-quality/check.mjs <ordner>` ausführen (Ausgabe kurz halten). Gibt es `tools/pruefen/browser.mjs`, zusätzlich dieses laufen lassen. Fehlt Playwright: `npm i -g playwright@1.65.2` und `npx playwright@1.65.2 install chromium`; geht das nicht (Netzwerk gesperrt), sagen und nur Abschnitte 2–4 per grep prüfen.
 Prüft mit Playwright bei 393×852 und 375×667, Touch an, Service Worker aus:
 - Konsolen- und Seitenfehler
 - Elemente, die sich überschneiden oder abgeschnitten sind
