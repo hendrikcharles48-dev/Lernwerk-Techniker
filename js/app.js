@@ -19,7 +19,7 @@ import * as eingang from './eingang.js';
 import { arbeitsZettel, zettelStand as arbeitsZettelStand, istGelernt } from './arbeitszettel.js';
 import { beiSchreibfehler } from './db.js';
 
-export const VERSION = '1.53.0';
+export const VERSION = '1.54.0';
 
 /* ===== Heute ===== */
 // Kurze, wechselnde Sätze für den Start. Ohne Druck.
@@ -38,16 +38,19 @@ function gruss() {
 }
 // Bausteine der Startseite. Reihenfolge und Sichtbarkeit stellst du unten unter „Startseite anpassen“ ein.
 const START_TEILE = [
+  ['arbeit', 'Klassenarbeiten'], ['heute', 'Heute lernen'],
   ['spruch', 'Spruch des Tages'], ['tag', 'Fortschritt heute'], ['unterricht', 'Fächer-Stapel Unterricht'], ['alles', 'Alles, Mini und Arbeit'],
-  ['wahl', 'Lernzeit, Fragen und Mini'], ['imunterricht', 'Im Unterricht'], ['weiter', 'Weiter, wo du warst'], ['seiten', 'Lernseiten wiederholen'], ['arbeit', 'Klassenarbeiten'], ['kacheln', 'Trainer und Hörmodus'], ['woche', 'Diese Woche']
+  ['wahl', 'Lernzeit, Fragen und Mini'], ['imunterricht', 'Im Unterricht'], ['weiter', 'Weiter, wo du warst'], ['seiten', 'Lernseiten wiederholen'], ['kacheln', 'Trainer und Hörmodus'], ['woche', 'Diese Woche']
 ];
+// Auf der Startseite stehen zuerst nur die Klassenarbeiten und Heute lernen. Alles andere lässt sich unter Startseite anpassen einschalten.
+const START_AN = ['arbeit', 'heute'];
 export function startLayout() {
   const l = (prefs.get('startLayout', null) || []).filter(x => START_TEILE.some(t => t[0] === x.id));
   // Neue Bausteine kommen hinter ihren Vorgänger aus der Grundreihenfolge
   START_TEILE.forEach(([id], k) => {
     if (l.some(x => x.id === id)) return;
     const vor = k ? l.findIndex(x => x.id === START_TEILE[k - 1][0]) : -1;
-    l.splice(vor + 1, 0, { id, an: true });
+    l.splice(vor + 1, 0, { id, an: START_AN.includes(id) });
   });
   return l;
 }
@@ -75,6 +78,28 @@ function startAnpassen() {
 let wahlOffen = null;
 // Welches Fach vorne im Stapel liegt
 let stapelVorne = null;
+// Welche Klassenarbeit vorne im Stapel liegt
+let kaVorne = null;
+// Weiter, wo du warst: Lernseite, Trainer oder Thema wieder öffnen
+function weiterOeffnen() { const pl = st.place(); if (pl.art === 'seite' && pl.noteId) return lernseiten.oeffnen(pl.noteId); if (pl.art === 'trainer' && pl.datei) openTrainer(pl.tid, 'trainer/' + pl.datei); else push(topicPage(pl.tid, pl.tab)); }
+// Aktive Fächer als Kartenstapel: vorne das Fach, das dran ist, dahinter die anderen zum Antippen
+function aktivStapel(gruppen) {
+  if (!gruppen) {
+    gruppen = [];
+    for (const x of st.kvGet('aktuell', []).map(id => st.thema(id)).filter(Boolean)) { let g = gruppen.find(y => y.f.id === x.fach.id); if (!g) gruppen.push(g = { f: x.fach, t: [] }); g.t.push(x.thema); }
+    for (const g of gruppen) { const q2 = st.buildQueue(900, { tids: g.t.map(t => t.id), mitFehlern: true }); g.n = q2.items.length; g.min = Math.max(1, Math.round(q2.sekunden / 60)); }
+    gruppen.sort((a, c) => c.n - a.n);
+    const vi = gruppen.findIndex(g => g.f.id === stapelVorne);
+    if (vi > 0) gruppen.unshift(gruppen.splice(vi, 1)[0]);
+    return { gruppen };
+  }
+  const namen = g => esc(g.t.map(t => t.name).join(', '));
+  if (!gruppen.length) return { gruppen, html: `<div class="stapel"><button class="st-k vorne leer" data-a="unterricht"><small>Im Unterricht</small><b>Was ist gerade dran?</b><span class="st-th">Tippe hier und wähle deine Themen. Dann liegen deine Fächer hier als Stapel.</span><span class="st-unten"><span></span><span class="pill">Themen wählen</span></span></button></div>` };
+  const [v, ...rest] = gruppen;
+  return { gruppen, html: `<div class="stapel">${rest.slice().reverse().map(g => `<button class="st-k hinten" data-a="stapel" data-d="${esc(g.f.id)}" style="--fc:${g.f.farbe}"><small>${namen(g)} · ${g.n ? g.n + ' offen' : 'nichts fällig'}</small><b>${esc(g.f.name)}</b></button>`).join('')}
+    <div class="st-k vorne" style="--fc:${v.f.farbe}"><small>Im Unterricht</small><b>${esc(v.f.name)}</b><span class="st-th">${namen(v)}</span>
+    <span class="st-unten"><span class="st-n"><b>${v.n}</b><small>${v.n ? 'offen · ' + v.min + ' Min' : 'nichts fällig'}</small></span><span class="st-knoepfe">${gruppen.length > 1 ? `<button class="pill leise" data-a="lernU">Alle</button>` : ''}<button class="pill" data-a="lernF" data-d="${esc(v.f.id)}">${icon('play')}Start</button></span></span></div></div>` };
+}
 // Hintergrund „Fachfarben“: Farben der aktiven Fächer, sonst feste Farben
 function nebelFarben(l) {
   const f = [...new Set(l)].concat(['#FF9F0A', '#0A84FF', '#00C7BE', '#BF5AF2']).slice(0, 4);
@@ -127,20 +152,8 @@ const heute = {
       return l.length ? `<span class="lern-tags">${l.slice(0, 3).map(([k, n]) => `<span>${esc(k)} ${n}</span>`).join('')}${l.length > 3 ? `<span>und ${l.length - 3} weitere</span>` : ''}</span>` : '';
     };
     // Zwei kompakte Lernknöpfe nebeneinander. Aus welchen Themen es kommt, steht aufklappbar darunter.
-    // Aktive Fächer als Kartenstapel: vorne das Fach, das dran ist, dahinter die anderen zum Antippen
-    const gruppen = [];
-    for (const x of st.kvGet('aktuell', []).map(id => st.thema(id)).filter(Boolean)) { let g = gruppen.find(y => y.f.id === x.fach.id); if (!g) gruppen.push(g = { f: x.fach, t: [] }); g.t.push(x.thema); }
-    for (const g of gruppen) { const q2 = st.buildQueue(900, { tids: g.t.map(t => t.id), mitFehlern: true }); g.n = q2.items.length; g.min = Math.max(1, Math.round(q2.sekunden / 60)); }
-    gruppen.sort((a, c) => c.n - a.n);
-    const vi = gruppen.findIndex(g => g.f.id === stapelVorne);
-    if (vi > 0) gruppen.unshift(gruppen.splice(vi, 1)[0]);
-    const namen = g => esc(g.t.map(t => t.name).join(', '));
-    if (gruppen.length) {
-      const [v, ...rest] = gruppen;
-      T.unterricht = `<div class="stapel">${rest.reverse().map(g => `<button class="st-k hinten" data-a="stapel" data-d="${esc(g.f.id)}" style="--fc:${g.f.farbe}"><small>${namen(g)} · ${g.n ? g.n + ' offen' : 'nichts fällig'}</small><b>${esc(g.f.name)}</b></button>`).join('')}
-        <div class="st-k vorne" style="--fc:${v.f.farbe}"><small>Jetzt dran · Im Unterricht</small><b>${esc(v.f.name)}</b><span class="st-th">${namen(v)}</span>
-        <span class="st-unten"><span class="st-n"><b>${v.n}</b><small>${v.n ? 'offen · ' + v.min + ' Min' : 'nichts fällig'}</small></span><span class="st-knoepfe">${gruppen.length > 1 ? `<button class="pill leise" data-a="lernU">Alle</button>` : ''}<button class="pill" data-a="lernF" data-d="${esc(v.f.id)}">${icon('play')}Start</button></span></span></div></div>`;
-    } else T.unterricht = `<div class="stapel"><button class="st-k vorne leer" data-a="unterricht"><small>Im Unterricht</small><b>Was ist gerade dran?</b><span class="st-th">Tippe hier und wähle deine Themen. Dann liegen deine Fächer hier als Stapel.</span><span class="st-unten"><span></span><span class="pill">Themen wählen</span></span></button></div>`;
+    const gruppen = aktivStapel().gruppen;
+    T.unterricht = aktivStapel(gruppen).html;
     // Alles wiederholen, Mini und die nächste Arbeit als drei kleine Kacheln
     const exN = st.nextExam(today), dN = exN ? daysBetween(today, exN.datum) : null;
     T.alles = `<div class="kach3"><button data-a="lernA"><small>Alles</small><b>${qa.faellig ? qa.faellig + ' fällig' : 'nichts fällig'}</b></button><button data-a="mini"><small>Mini</small><b>2 Min</b></button>${exN ? `<button class="k-arbeit" data-a="exam" data-d="${exN.id}"><small>${esc(exN.fach)}</small><b>${dN === 0 ? 'heute' : dN === 1 ? 'morgen' : dN + ' Tage'}</b></button>` : `<button data-a="trainerAlle"><small>Trainer</small><b>öffnen</b></button>`}</div>`;
@@ -155,6 +168,13 @@ const heute = {
     const dranAuf = istAuf('dran', false);
     const dran = tagsU || tagsA ? `<button class="auf-zeile ${dranAuf ? 'on' : ''}" ${aufK('dran', false)}>Was drankommt ${icon('chev', 'lw-chev')}</button>${dranAuf ? `<div class="dran">${tagsU ? `<div><small>Unterricht</small>${tagsU}</div>` : ''}${tagsA ? `<div><small>Alles wiederholen</small>${tagsA}</div>` : ''}</div>` : ''}` : '';
     T.wahl = `<div class="lernwahl"><div class="lw-knoepfe">${wk('zeit', 'Lernzeit', zeitText, ZEITEN, zeitWert)}${wk('modus', 'Fragen', modusText, st.MODI, st.modus())}<button class="mini" data-a="mini" aria-label="Mini: 2 Minuten, eine Trainer-Aufgabe und Karten">${icon('bolt')}<span><b>Mini</b><small>2 Min</small></span></button></div>${dran}</div>`;
+    // Heute lernen: eine Karte mit Zahl und Start. Start nimmt den Unterricht, sonst alles Fällige, sonst eine Mini-Runde.
+    const hZiel = aktTids().length && qu.items.length ? 'lernU' : qa.faellig ? 'lernA' : 'mini';
+    const hWahl = istAuf('hwahl', false), hMin = Math.max(1, Math.round(q.sekunden / 60));
+    T.heute = `<div class="st-k vorne heute-k"><small>${serie0 >= 2 ? serie0 + ' Tage am Stück · ' : ''}${erledigt ? erledigt + ' geschafft' : 'Dein Plan für heute'}</small><b>Heute lernen</b>
+      <span class="st-th">${hZiel === 'lernU' ? 'Zuerst dein Unterricht, dann was fällig ist.' : hZiel === 'lernA' ? 'Wiederholen, was fällig ist.' : erledigt ? 'Alles geschafft. Eine Mini-Runde geht immer.' : 'Gerade ist nichts fällig. Eine Mini-Runde geht immer.'}</span>
+      <button class="hk-wahl ${hWahl ? 'on' : ''}" ${aufK('hwahl', false)}>${esc(zeitText)} · ${esc(modusText)}${icon('chev', 'lw-chev')}</button>${hWahl ? T.wahl : ''}
+      <span class="st-unten"><span class="st-n"><b>${offen}</b><small>${offen ? 'offen · ' + hMin + ' Min' : 'nichts offen'}</small></span><span class="st-knoepfe">${hZiel === 'lernU' && qa.faellig ? `<button class="pill leise" data-a="lernA">Alles</button>` : hZiel !== 'mini' ? `<button class="pill leise" data-a="mini">Mini</button>` : ''}<button class="pill" data-a="${hZiel}">${icon('play')}${hZiel === 'mini' ? 'Mini' : 'Start'}</button></span></span></div>`;
     const aktT = st.kvGet('aktuell', []).map(id => st.thema(id)).filter(Boolean);
     T.imunterricht = `<button class="unt-zeile" data-a="unterricht">${icon('check')}<b>Im Unterricht</b><span class="unt-tags">${aktT.length ? aktT.map(({ fach: f, thema: t }) => `<span class="tag" style="--fc:${f.farbe}">${esc(t.name)}</span>`).join('') : '<span class="muted">nichts angewählt, tippe hier</span>'}</span>${aktT.length ? `<span class="muted">${aktT.length}</span>` : ''}${icon('chev', 'chev')}</button>`;
     // Neue Themen im Unterricht mit offenem Lernweg: erst verstehen und im Trainer üben
@@ -214,7 +234,12 @@ const heute = {
       return `<div class="card count ka auf" style="--fc:${f ? f.farbe : 'var(--accent)'}">${kopfHTML}${abdHTML}${geschrHTML}${zettelHTML}${fehlenHTML}${probeHTML}${fuss}</div>`;
     };
     const arbeiten = st.offeneArbeiten(today);
-    if (arbeiten.length) T.arbeit = `<div class="sec-h sec-h-btn"><span>Klassenarbeiten</span><button class="link" data-a="newexam">Neu</button></div>${arbeiten.map((e, i) => arbeitKarte(e, i === 0)).join('')}`;
+    const kaKopf = `<div class="sec-h sec-h-btn"><span>Klassenarbeiten</span><button class="link" data-a="newexam">Neu</button></div>`;
+    if (arbeiten.length) {
+      const kv = Math.max(0, arbeiten.findIndex(e => e.id === kaVorne));
+      const hinten = arbeiten.filter((e, k) => k !== kv).reverse();
+      T.arbeit = kaKopf + `<div class="stapel ka-stapel">${hinten.map(e => { const d = daysBetween(today, e.datum), f = st.fach(e.fachId); return `<button class="st-k hinten" data-a="kaVorne" data-d="${e.id}" style="--fc:${f ? f.farbe : '#FF8A3D'}"><small>${esc(dayLong(e.datum))}</small><b>${esc(e.fach)}</b><span class="ka-tage">${d === 0 ? 'heute' : d === 1 ? 'morgen' : d + ' Tage'}</span></button>`; }).join('')}${arbeitKarte(arbeiten[kv], true)}</div>`;
+    } else T.arbeit = kaKopf + `<button class="ka-leer" data-a="newexam">${icon('plus')}<span><b>Keine Arbeit eingetragen</b><small>Tippe hier und trag die nächste ein. Dann plant die App dein Lernen bis dahin.</small></span></button>`;
     // Trainer und Hörmodus: je eine Kachel. Die Trainer liegen dahinter in Ordnern nach Fach.
     const tr = trainerOrdnerListe(today);
     const fae = tr.reduce((n, o) => n + o.due, 0);
@@ -265,6 +290,7 @@ const heute = {
       lernU: () => lernenUnterricht(),
       lernF: id => lernenUnterricht(lernzeit(), aktTids().filter(t => ((st.thema(t) || {}).fach || {}).id === id)),
       stapel: id => { stapelVorne = id; this.render(b); },
+      kaVorne: id => { kaVorne = id; this.render(b); },
       mini: () => (aktTids().length ? lernenUnterricht(MINI) : lernenAlles(MINI)),
       arbeitThemen: () => { prefs.set('arbeitThemenOffen', !prefs.get('arbeitThemenOffen', false)); this.render(b); },
       auf: d => { const [k, v] = d.split('|'); const a = Object.assign({}, prefs.get('startAuf', {}) || {}); a[k] = !(a[k] == null ? v === '1' : a[k]); prefs.set('startAuf', a); this.render(b); },
@@ -278,7 +304,7 @@ const heute = {
       lernA: () => lernenAlles(),
       unterricht: () => push(unterrichtPage()),
       topic: tid => push(topicPage(tid)),
-      weiter: () => { const pl = st.place(); if (pl.art === 'seite' && pl.noteId) return lernseiten.oeffnen(pl.noteId); if (pl.art === 'trainer' && pl.datei) openTrainer(pl.tid, 'trainer/' + pl.datei); else push(topicPage(pl.tid, pl.tab)); }
+      weiter: () => weiterOeffnen()
     });
   }
 };
@@ -637,7 +663,16 @@ const faecherRoot = {
         <span class="ftile-s">${a ? a + ' aktuell · ' : ''}${n ? v + ' von ' + n + ' Themen' : 'Kommt über Einfügen'}</span>${progress(fachProgress(f), f.farbe)}</button>`;
     };
     const nAkt = st.kvGet('aktuell', []).filter(id => st.thema(id)).length;
-    h += list([row({ a: 'unterricht', icon: 'check', color: '#0A84FF', title: 'Im Unterricht', sub: nAkt ? plural(nAkt, 'Thema', 'Themen') + ' angewählt' : 'Themen für den Unterricht anwählen' })]);
+    // Oben alles, was gerade aktiv ist: Fächer im Unterricht als Stapel, Weiter und Lernseiten zum Wiederholen
+    const gr = aktivStapel().gruppen;
+    nebelFarben(gr.map(g => g.f.farbe));
+    let akt = `<div class="sec-h">Aktiv</div>` + aktivStapel(gr).html;
+    const zeilen = [row({ a: 'unterricht', icon: 'check', color: '#0A84FF', title: 'Im Unterricht', sub: nAkt ? plural(nAkt, 'Thema', 'Themen') + ' angewählt, tippe zum Ändern' : 'Themen für den Unterricht anwählen' })];
+    const pl = st.place();
+    if (pl && pl.art === 'seite' && st.S.notes.some(n => n.id === pl.noteId)) zeilen.push(row({ a: 'weiter', icon: 'repeat', color: '#FF9F0A', title: 'Weiter, wo du warst', sub: (pl.titel || 'Lernseite') + ' · Lernseite' }));
+    else if (pl && pl.tid && st.thema(pl.tid)) { const w = st.thema(pl.tid); zeilen.push(row({ a: 'weiter', icon: 'repeat', color: w.fach.farbe, title: 'Weiter, wo du warst', sub: w.thema.name + ' · ' + (pl.art === 'trainer' ? 'Trainer' : 'Thema') })); }
+    for (const { n } of lernseiten.faellig().slice(0, 3)) zeilen.push(row({ a: 'seite', d: n.id, icon: 'book', color: '#BF5AF2', title: n.titel || 'Lernseite', sub: 'Lernseite wiederholen' }));
+    h = akt + list(zeilen) + `<div class="sec-h">Alle Fächer</div>` + h;
     if (faecherView === 'faecher') h += `<div class="fach-grid">${st.faecher().map(tile).join('')}</div>`;
     else {
       for (const m of st.S.plan.module) {
@@ -651,7 +686,9 @@ const faecherRoot = {
       h += `<p class="src">Module und Zuordnung änderst du unter Mehr, Lehrplan bearbeiten.</p>`;
     }
     b.innerHTML = h;
-    on(b, { 'seg:view': v => { faecherView = v; this.render(b); }, fach: id => push(fachPage(id)), unterricht: () => push(unterrichtPage()) });
+    on(b, { 'seg:view': v => { faecherView = v; this.render(b); }, fach: id => push(fachPage(id)), unterricht: () => push(unterrichtPage()),
+      lernU: () => lernenUnterricht(), lernF: id => lernenUnterricht(lernzeit(), aktTids().filter(t => ((st.thema(t) || {}).fach || {}).id === id)),
+      stapel: id => { stapelVorne = id; this.render(b); }, seite: id => lernseiten.oeffnen(id), weiter: () => weiterOeffnen() });
   }
 };
 export function fachPage(fid) {
@@ -1079,6 +1116,8 @@ function errorEditor(e0) {
 async function boot() {
   applyTheme(prefs.get('theme', 'auto'));
   applyNebel(prefs.get('nebel', 'fach'));
+  // Einmalig: neue Startseite mit Klassenarbeiten und Heute lernen. Die alte Reihenfolge bleibt als Kopie liegen.
+  if (!prefs.get('startStapel', null)) { prefs.set('startLayoutAlt', prefs.get('startLayout', null)); prefs.set('startLayout', null); prefs.set('startStapel', 1); }
   document.body.addEventListener('touchstart', () => {}, { passive: true });
   let gewarnt = 0;
   beiSchreibfehler(() => { prefs.set('speicherFehler', Date.now()); if (Date.now() - gewarnt > 30000) { gewarnt = Date.now(); toast('Speichern hat nicht geklappt. Ist der Speicher voll?', 5000); } });

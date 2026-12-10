@@ -1281,3 +1281,24 @@ input[type="text"], input[type="password"], input[type="search"], input[type="da
 
 /* Symbol in der Ringmitte nicht wie den Ring drehen */
 .ring .ring-in svg { position: static; inset: auto; transform: none; }
+
+/* 1.54: Klassenarbeiten als Stapel, Karte Heute lernen */
+.heute-k { --fc: #FF8A3D; min-height: 0; }
+.heute-k .st-th { margin-bottom: 10px; }
+.hk-wahl { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 99px; background: rgba(0,0,0,.18); color: #fff; font: inherit; font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+.hk-wahl .lw-chev { width: 14px; height: 14px; transition: transform .2s; }
+.hk-wahl.on .lw-chev { transform: rotate(180deg); }
+.heute-k .lernwahl { background: rgba(0,0,0,.18); margin: 0 0 14px; box-shadow: none; }
+.ka-stapel .st-k.hinten { position: relative; }
+.ka-tage { position: absolute; top: 13px; right: 18px; font-size: 13px; font-weight: 700; opacity: .9; }
+.ka-stapel .card.count { --label: #fff; --label2: rgba(255,255,255,.82); --label3: rgba(255,255,255,.66); --fill: rgba(255,255,255,.16); --sep: rgba(255,255,255,.2); --glas: rgba(255,255,255,.14); --glas2: rgba(255,255,255,.2); --accent: #fff;
+  position: relative; margin: 0; border-radius: 24px; color: #fff; border: 0; box-shadow: 0 -4px 14px rgba(0,0,0,.28);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--fc) 86%, #fff), color-mix(in srgb, var(--fc) 72%, #000)); }
+.ka-stapel .card.count button, .ka-stapel .card.count .btn { color: #fff; }
+.ka-stapel .count-badge { background: rgba(255,255,255,.22); color: #fff; }
+.ka-leer { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 88px; padding: 16px 18px; border-radius: 24px; text-align: left; color: var(--label); background: var(--glas); border: 1.5px dashed var(--sep); font: inherit; }
+.ka-leer > svg { width: 28px; height: 28px; flex: none; color: var(--accent); }
+.ka-leer b { display: block; font-size: 17px; }
+.ka-leer small { display: block; color: var(--label2); font-size: 14px; margin-top: 3px; }
+.ka-stapel .card.count::before { display: none; }
+.ka-stapel .card.count.ka { padding: 14px 16px; }
