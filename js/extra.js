@@ -24,10 +24,15 @@ export function applyTheme(t) {
   if (t === 'hell') r.setAttribute('data-theme', 'light');
   else if (t === 'dunkel') r.setAttribute('data-theme', 'dark');
   else r.removeAttribute('data-theme');
-  const dark = t === 'dunkel' || (t !== 'hell' && matchMedia('(prefers-color-scheme: dark)').matches);
+  // Der Stapel-Stil ist dunkel. Hell gibt es nur, wenn du es ausdrücklich wählst.
+  const dark = t !== 'hell';
   const m = document.querySelector('meta[name="theme-color"]:not([media])');
-  if (m) m.setAttribute('content', dark ? '#000000' : '#F2F2F7');
+  if (m) m.setAttribute('content', dark ? '#1A1A1F' : '#ECECF1');
 }
+// Farbnebel im Hintergrund, auf jedem Gerät eigen
+export const NEBEL = [['fach', 'Fachfarben'], ['polar', 'Polarlicht'], ['abend', 'Sonnenuntergang'], ['tiefsee', 'Tiefsee'], ['lila', 'Lila Dunst'],
+  ['glut', 'Glut'], ['wald', 'Wald'], ['eis', 'Gletscher'], ['neon', 'Neon'], ['gold', 'Gold']];
+export function applyNebel(v) { document.documentElement.setAttribute('data-nebel', NEBEL.some(n => n[0] === v) ? v : 'fach'); }
 
 function notenSub() {
   const g = st.S.exams.filter(e => e.note != null || e.prozent != null).length;
@@ -56,7 +61,7 @@ export function mehrPage() {
       ]) + list([
         row({ a: 'lehrplan', icon: 'list', color: '#64D2FF', title: 'Lehrplan bearbeiten', sub: 'Fächer, Module und Themen' }),
         row({ a: 'backup', icon: 'save', color: '#34C759', title: 'Datensicherung', sub: gh.aktiv() ? (gh.fehler() ? 'Sicherung hat ein Problem' : 'Abgleich über GitHub' + (gh.zuletzt() ? ', zuletzt ' + zeitKurz(gh.zuletzt()) : '')) : st.kvGet('letzteSicherung') ? 'Letzte Sicherung: ' + dayShort(st.kvGet('letzteSicherung')) : 'Noch keine Sicherung' }),
-        row({ a: 'theme', icon: 'theme', color: '#636366', title: 'Darstellung', detail: { auto: 'Automatisch', hell: 'Hell', dunkel: 'Dunkel' }[prefs.get('theme', 'auto')] }),
+        row({ a: 'theme', icon: 'theme', color: '#636366', title: 'Darstellung und Hintergrund', detail: { auto: 'Automatisch', hell: 'Hell', dunkel: 'Dunkel' }[prefs.get('theme', 'auto')] }),
         row({ a: 'remind', icon: 'bell', color: '#FF375F', title: 'Erinnerung einrichten' }),
         row({ a: 'info', icon: 'info', color: '#8E8E93', title: 'Über Lernwerk' })
       ]) + hinweisTabellenbuch();
@@ -598,8 +603,11 @@ function themePage() {
     title: 'Darstellung',
     render(b) {
       const t = prefs.get('theme', 'auto');
-      b.innerHTML = seg('t', [['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], t) + `<div class="sec-f">Automatisch folgt der Einstellung deines iPhones. Die Trainer übernehmen die Wahl.</div>`;
-      on(b, { 'seg:t': v => { prefs.set('theme', v); applyTheme(v); } });
+      const nb = prefs.get('nebel', 'fach');
+      b.innerHTML = `<div class="sec-h">Hintergrund</div><div class="nebel-wahl">${NEBEL.map(([k, l]) => `<button class="nebel-k ${k === nb ? 'on' : ''}" data-a="nebel" data-d="${k}"><span data-nebel="${k}"></span><b>${esc(l)}</b></button>`).join('')}</div>
+        <div class="sec-f">Fachfarben nimmt die Farben der Fächer, die gerade im Unterricht dran sind.</div>
+        <div class="sec-h">Hell oder dunkel</div>` + seg('t', [['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']], t) + `<div class="sec-f">Automatisch und Dunkel zeigen den dunklen Stil. Hell nur, wenn du es so willst. Die Trainer folgen weiter der Einstellung deines iPhones.</div>`;
+      on(b, { 'seg:t': v => { prefs.set('theme', v); applyTheme(v); }, nebel: v => { prefs.set('nebel', v); applyNebel(v); this.render(b); } });
     }
   };
 }
