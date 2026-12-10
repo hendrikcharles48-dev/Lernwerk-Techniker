@@ -1288,32 +1288,3 @@ input[type="text"], input[type="password"], input[type="search"], input[type="da
 #toast { background: var(--navy); color: #fff; border-radius: 16px; font-weight: 600; }
 /* Symbol in der Ringmitte nicht wie den Ring drehen */
 .ring .ring-in svg { position: static; inset: auto; transform: none; }
-
-/* Startknopf in der Kopfkarte */
-.hero-go { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin: 16px 0 0; padding: 10px 14px 10px 18px; border: 0; border-radius: 18px;
-  background: #fff; color: #3A3CCF; text-align: left; box-shadow: 0 8px 20px rgba(20,18,90,.25); transition: transform .12s; }
-.hero-go:active { transform: scale(.98); }
-.hero-go > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.hero-go b { font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
-.hero-go small { font-size: 13px; font-weight: 600; color: rgba(58,60,207,.7); }
-.hero-go .chev { width: 30px; height: 30px; padding: 7px; border-radius: 50%; background: #3A3CCF; color: #fff; flex: none; }
-.hero-go.leise { background: rgba(255,255,255,.14); color: #fff; box-shadow: none; }
-.hero-go.leise small { color: rgba(255,255,255,.75); }
-.hero-go.leise .chev { background: rgba(255,255,255,.2); }
-.hero-u { margin-top: 14px; }
-
-/* Lernzeit und Fragen: eine schmale Zeile, aufgeklappt die beiden Knöpfe */
-.lernwahl .lw-knoepfe { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
-.lernwahl.kompakt .lw-knoepfe { grid-template-columns: minmax(0, 1fr) auto; }
-.lw-zeile { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 54px; border: 0; border-radius: 16px; background: var(--bg3); color: var(--label); padding: 8px 30px 8px 12px; text-align: left; font: inherit; }
-.lernwahl.auf .lw-zeile { grid-column: 1 / -1; background: none; min-height: 44px; padding-left: 6px; }
-.lw-zeile > .ic:first-child { width: 20px; height: 20px; color: var(--accent); flex: none; }
-.lw-zeile > span { min-width: 0; display: flex; flex-direction: column; }
-.lw-zeile small { font-size: 12px; color: var(--label2); }
-.lw-zeile b { font-size: 15px; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lw-zeile .lw-chev { position: absolute; right: 10px; top: 50%; width: 14px; height: 14px; margin-top: -7px; color: var(--label3); transform: rotate(90deg); transition: transform .2s; }
-.lw-zeile.on .lw-chev { transform: rotate(-90deg); color: var(--accent); }
-
-/* Zahl am Fehlerbuch */
-.tabbar button .tab-zahl { position: absolute; top: 7px; left: calc(50% + 5px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--coral, #FF6B57); color: #fff;
-  font-style: normal; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--bar); }

@@ -19,7 +19,7 @@ import * as eingang from './eingang.js';
 import { arbeitsZettel, zettelStand as arbeitsZettelStand, istGelernt } from './arbeitszettel.js';
 import { beiSchreibfehler } from './db.js';
 
-export const VERSION = '1.52.0';
+export const VERSION = '1.52.1';
 
 /* ===== Heute ===== */
 // Kurze, wechselnde Sätze für den Start. Ohne Druck.
@@ -73,17 +73,6 @@ function startAnpassen() {
   });
 }
 let wahlOffen = null;
-// Kleine Zahl am Fehlerbuch unten: Fehlerkarten, die heute dran sind
-function fehlerZahl() {
-  const k = document.querySelector('.tabbar [data-tab="fehler"]');
-  if (!k) return;
-  const heute = dayStr();
-  const n = st.S.errors.filter(e => !e.erledigt && ((st.S.cards.get('f:' + e.id) || {}).faellig || heute) <= heute).length;
-  let z = k.querySelector('.tab-zahl');
-  if (!n) { if (z) z.remove(); return; }
-  if (!z) { z = document.createElement('i'); z.className = 'tab-zahl'; k.appendChild(z); }
-  z.textContent = n > 99 ? '99+' : String(n);
-}
 // Arbeit aus der Kennung am Knopf, sonst die nächste
 const arbeitAus = id => (id && st.S.exams.find(e => e.id === id)) || st.nextExam(dayStr());
 const heute = {
@@ -121,14 +110,8 @@ const heute = {
     const anteil = erledigt + offen ? erledigt / (erledigt + offen) : 1;
     // Heute als große Karte: offene Übungen als Zahl, Anteil geschafft im Ring, darunter drei Kennzahlen
     const serie0 = st.lernSerie();
-    // Ein Knopf startet das Richtige: erst der Unterricht, dann alles Fällige, sonst eine Mini-Runde
-    const mMin = x => Math.max(1, Math.round(x.sekunden / 60));
-    const heroGo = aktTids().length && qu.items.length
-      ? `<button class="hero-go" data-a="lernU"><span><b>Jetzt lernen</b><small>Unterricht · ${mMin(qu)} Min</small></span>${icon('chev', 'chev')}</button>`
-      : qa.faellig ? `<button class="hero-go" data-a="lernA"><span><b>Jetzt lernen</b><small>Alles wiederholen · ${mMin(qa)} Min</small></span>${icon('chev', 'chev')}</button>`
-        : `<button class="hero-go leise" data-a="mini"><span><b>Trotzdem kurz üben</b><small>Mini-Runde · 2 Min</small></span>${icon('chev', 'chev')}</button>`;
-    T.tag = `<div class="hero"><div class="hero-o"><span class="hero-txt"><small>${offen ? 'Heute offen' : erledigt ? 'Alles geschafft für heute!' : 'Heute'}</small><b class="hero-n">${offen || erledigt}</b><span>${offen ? (offen === 1 ? 'Übung' : 'Übungen') + ' warten auf dich' : erledigt ? plural(erledigt, 'Übung', 'Übungen') + ' geschafft' : 'Gerade ist nichts fällig.'}</span></span>${ring(anteil, 84, offen ? '#fff' : 'var(--green)', offen ? `<b>${Math.round(anteil * 100)} %</b><small>geschafft</small>` : icon('check', 'ring-check'))}</div>`
-      + heroGo + `<div class="hero-u"><span><b>${erledigt}</b><small>geschafft</small></span><span><b>${offen ? Math.max(1, Math.round(q.sekunden / 60)) : 0}</b><small>Min übrig</small></span><span><b>${serie0}</b><small>${serie0 === 1 ? 'Tag' : 'Tage'} am Stück</small></span></div></div>`;
+    T.tag = `<div class="hero"><div class="hero-o"><span class="hero-txt"><small>${offen ? 'Heute offen' : erledigt ? 'Alles geschafft für heute!' : 'Heute'}</small><b class="hero-n">${offen || erledigt}</b><span>${offen ? plural(offen, 'Übung', 'Übungen') + ', etwa ' + Math.max(1, Math.round(q.sekunden / 60)) + ' Min' : erledigt ? plural(erledigt, 'Übung', 'Übungen') + ' geschafft' : 'Gerade ist nichts fällig.'}</span></span>${ring(anteil, 84, offen ? '#fff' : 'var(--green)', offen ? `<b>${Math.round(anteil * 100)} %</b><small>geschafft</small>` : icon('check', 'ring-check'))}</div>`
+      + `<div class="hero-u"><span><b>${erledigt}</b><small>geschafft</small></span><span><b>${offen ? Math.max(1, Math.round(q.sekunden / 60)) : 0}</b><small>Min übrig</small></span><span><b>${serie0}</b><small>${serie0 === 1 ? 'Tag' : 'Tage'} am Stück</small></span></div></div>`;
     const minuten = x => Math.max(1, Math.round(x.sekunden / 60));
     // Aus welchen Themen die offenen Übungen kommen, als kleine Schilder im Knopf
     const themenTags = items => {
@@ -150,9 +133,7 @@ const heute = {
       ${wahlOffen === k ? `<div class="lw-liste">${opts.map(([v2, l2]) => `<button class="${v2 === cur ? 'on' : ''}" data-a="waehle" data-d="${k}|${esc(v2)}">${esc(l2)}${v2 === cur ? icon('check') : ''}</button>`).join('')}</div>` : ''}</div>`;
     const dranAuf = istAuf('dran', false);
     const dran = tagsU || tagsA ? `<button class="auf-zeile ${dranAuf ? 'on' : ''}" ${aufK('dran', false)}>Was drankommt ${icon('chev', 'lw-chev')}</button>${dranAuf ? `<div class="dran">${tagsU ? `<div><small>Unterricht</small>${tagsU}</div>` : ''}${tagsA ? `<div><small>Alles wiederholen</small>${tagsA}</div>` : ''}</div>` : ''}` : '';
-    const wahlAuf = istAuf('wahl', false);
-    const wahlZeile = `<button class="lw-zeile ${wahlAuf ? 'on' : ''}" ${aufK('wahl', false)}>${icon('target')}<span><small>Lernzeit und Fragen</small><b>${esc(zeitText)} · ${esc(modusText)}</b></span>${icon('chev', 'lw-chev')}</button>`;
-    T.wahl = `<div class="lernwahl ${wahlAuf ? 'auf' : 'kompakt'}"><div class="lw-knoepfe">${wahlZeile}${wahlAuf ? wk('zeit', 'Lernzeit', zeitText, ZEITEN, zeitWert) + wk('modus', 'Fragen', modusText, st.MODI, st.modus()) : ''}<button class="mini" data-a="mini" aria-label="Mini: 2 Minuten, eine Trainer-Aufgabe und Karten">${icon('bolt')}<span><b>Mini</b><small>2 Min</small></span></button></div>${dran}</div>`;
+    T.wahl = `<div class="lernwahl"><div class="lw-knoepfe">${wk('zeit', 'Lernzeit', zeitText, ZEITEN, zeitWert)}${wk('modus', 'Fragen', modusText, st.MODI, st.modus())}<button class="mini" data-a="mini" aria-label="Mini: 2 Minuten, eine Trainer-Aufgabe und Karten">${icon('bolt')}<span><b>Mini</b><small>2 Min</small></span></button></div>${dran}</div>`;
     const aktT = st.kvGet('aktuell', []).map(id => st.thema(id)).filter(Boolean);
     T.imunterricht = `<button class="unt-zeile" data-a="unterricht">${icon('check')}<b>Im Unterricht</b><span class="unt-tags">${aktT.length ? aktT.map(({ fach: f, thema: t }) => `<span class="tag" style="--fc:${f.farbe}">${esc(t.name)}</span>`).join('') : '<span class="muted">nichts angewählt, tippe hier</span>'}</span>${aktT.length ? `<span class="muted">${aktT.length}</span>` : ''}${icon('chev', 'chev')}</button>`;
     // Neue Themen im Unterricht mit offenem Lernweg: erst verstehen und im Trainer üben
@@ -232,10 +213,6 @@ const heute = {
       <div class="muted">${w.n ? 'An ' + plural(w.aktiv, 'Tag', 'Tagen') + ' gelernt, ' + plural(w.n, 'Übung', 'Übungen') + ', davon ' + w.ok + ' beim ersten Mal gewusst.' : 'Noch nichts geübt diese Woche. Fünf Minuten reichen für den Anfang.'}</div>${aq.n ? `<div class="week-ansatz">${icon('target')}<span>Ansatz sofort erkannt: <b>${aq.ok} von ${aq.n}</b>. Das ist dein wichtigster Wert.</span></div>` : ''}</div>`;
     // Lernknöpfe nebeneinander, Zeilen wie Im Unterricht und Weiter als eine Gruppe
     const lay = startLayout().filter(x => x.an && T[x.id]);
-    if (arbeiten.length && daysBetween(today, arbeiten[0].datum) <= 7) {
-      const ia = lay.findIndex(x => x.id === 'arbeit'), it = lay.findIndex(x => x.id === 'tag');
-      if (ia > it + 1) lay.splice(it + 1, 0, lay.splice(ia, 1)[0]);
-    }
     const PAAR = ['unterricht', 'alles'], GRUPPE = ['imunterricht', 'weiter', 'seiten'];
     for (let i = 0; i < lay.length; i++) {
       const id = lay[i].id;
@@ -245,7 +222,6 @@ const heute = {
     }
     h += `<button class="sa-link" data-a="anpassen">${icon('list')} Startseite anpassen</button>`;
     b.innerHTML = h;
-    fehlerZahl();
     on(b, {
       anpassen: () => startAnpassen(),
       waehle: d => { const [k, v] = d.split('|'); wahlOffen = null; if (k === 'zeit') prefs.set('lernzeit', v); else st.setModus(v); this.render(b); },
@@ -968,7 +944,6 @@ export const FEHLERARTEN = ['Einheit (Faktor 1000)', 'Vorzeichen', 'Quadrant bei
 const fehlerbuch = {
   title: 'Fehlerbuch',
   render(b) {
-    fehlerZahl();
     const errs = st.S.errors.filter(e => !fbFach || (st.thema(e.tid) || {}).fach && st.thema(e.tid).fach.id === fbFach || (!st.thema(e.tid) && e.fach === (st.fach(fbFach) || {}).name));
     const offen = errs.filter(e => !e.erledigt);
     const due = st.S.errors.filter(e => !e.erledigt && (st.card('f:' + e.id) || {}).faellig <= dayStr()).length;
@@ -1095,8 +1070,7 @@ async function boot() {
   window.addEventListener('hashchange', zumEinfuegen);
   initEdgeSwipe();
   initTabSwipe();
-  st.onChange(() => { refreshAll(); fehlerZahl(); });
-  fehlerZahl();
+  st.onChange(() => refreshAll());
   // Zurück aus einem alten Trainer: Thema wieder öffnen
   const ret = prefs.get('return', null);
   if (ret && Date.now() - ret.zeit < 3 * 3600 * 1000 && st.thema(ret.tid)) { showTab('faecher'); push(topicPage(ret.tid)); }
