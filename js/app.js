@@ -19,7 +19,7 @@ import * as eingang from './eingang.js';
 import { arbeitsZettel, zettelStand as arbeitsZettelStand, istGelernt } from './arbeitszettel.js';
 import { beiSchreibfehler } from './db.js';
 
-export const VERSION = '1.50.0';
+export const VERSION = '1.51.0';
 
 /* ===== Heute ===== */
 // Kurze, wechselnde Sätze für den Start. Ohne Druck.
@@ -88,7 +88,7 @@ const heute = {
     const istAuf = (k, vorgabe) => (aufS[k] == null ? vorgabe : !!aufS[k]);
     const aufK = (k, vorgabe) => `data-a="auf" data-d="${esc(k)}|${vorgabe ? 1 : 0}" aria-expanded="${istAuf(k, vorgabe)}"`;
     // Kopf: Gruß und Datum in einer Zeile
-    let h = `<div class="kopf"><b>${esc(gruss())}</b><span>${esc(new Date().toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }))}</span></div>`;
+    let h = `<div class="kopf"><span>${esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}</span><b>${esc(gruss())}</b></div>`;
     T.spruch = `<p class="spruch">${icon('sparkle')}<span>${esc(MUT[doy % MUT.length])}</span></p>`;
     // Nach der Arbeit: Note und schwache Themen eintragen, die kommen dann öfter dran
     const spaeter = prefs.get('auswertungSpaeter', {}) || {};
@@ -108,7 +108,10 @@ const heute = {
     const erledigt = st.S.events.filter(e => e.zeit >= d0.getTime() && e.ok != null && e.art !== 'ansatz').length;
     const offen = q.items.length;
     const anteil = erledigt + offen ? erledigt / (erledigt + offen) : 1;
-    T.tag = `<div class="tagline">${ring(anteil, 34, offen ? 'var(--accent)' : 'var(--green)', offen ? '' : icon('check', 'ring-check'))}<span>${offen ? `<b>Heute:</b> ${erledigt ? erledigt + ' geschafft, ' : ''}noch ${plural(offen, 'Übung', 'Übungen')} offen` : erledigt ? `<b>Alles geschafft für heute!</b> ${plural(erledigt, 'Übung', 'Übungen')}.` : '<b>Heute:</b> gerade nichts fällig'}</span></div>`;
+    // Heute als große Karte: offene Übungen als Zahl, Anteil geschafft im Ring, darunter drei Kennzahlen
+    const serie0 = st.lernSerie();
+    T.tag = `<div class="hero"><div class="hero-o"><span class="hero-txt"><small>${offen ? 'Heute offen' : erledigt ? 'Alles geschafft für heute!' : 'Heute'}</small><b class="hero-n">${offen || erledigt}</b><span>${offen ? plural(offen, 'Übung', 'Übungen') + ', etwa ' + Math.max(1, Math.round(q.sekunden / 60)) + ' Min' : erledigt ? plural(erledigt, 'Übung', 'Übungen') + ' geschafft' : 'Gerade ist nichts fällig.'}</span></span>${ring(anteil, 84, offen ? '#fff' : 'var(--green)', offen ? `<b>${Math.round(anteil * 100)} %</b><small>geschafft</small>` : icon('check', 'ring-check'))}</div>`
+      + `<div class="hero-u"><span><b>${erledigt}</b><small>geschafft</small></span><span><b>${offen ? Math.max(1, Math.round(q.sekunden / 60)) : 0}</b><small>Min übrig</small></span><span><b>${serie0}</b><small>${serie0 === 1 ? 'Tag' : 'Tage'} am Stück</small></span></div></div>`;
     const minuten = x => Math.max(1, Math.round(x.sekunden / 60));
     // Aus welchen Themen die offenen Übungen kommen, als kleine Schilder im Knopf
     const themenTags = items => {
@@ -118,8 +121,8 @@ const heute = {
       return l.length ? `<span class="lern-tags">${l.slice(0, 3).map(([k, n]) => `<span>${esc(k)} ${n}</span>`).join('')}${l.length > 3 ? `<span>und ${l.length - 3} weitere</span>` : ''}</span>` : '';
     };
     // Zwei kompakte Lernknöpfe nebeneinander. Aus welchen Themen es kommt, steht aufklappbar darunter.
-    T.unterricht = `<button class="five" data-a="lernU">${icon('bolt')}<span><b>Unterricht</b><small>${aktTids().length ? (qu.items.length ? qu.items.length + ' offen · ' + minuten(qu) + ' Min' : 'Nichts fällig') : 'Themen wählen'}</small></span></button>`;
-    T.alles = `<button class="mixbtn" data-a="lernA">${icon('mix')}<span><b>Alles wiederholen</b><small>${qa.faellig ? qa.faellig + ' fällig · ' + minuten(qa) + ' Min' : 'Nichts fällig'}</small></span></button>`;
+    T.unterricht = `<button class="five" data-a="lernU"><span class="st-k">${icon('bolt')}</span><span class="st-n">${aktTids().length ? qu.items.length : '–'}</span><span><b>Unterricht</b><small>${aktTids().length ? (qu.items.length ? 'offen · ' + minuten(qu) + ' Min' : 'Nichts fällig') : 'Themen wählen'}</small></span></button>`;
+    T.alles = `<button class="mixbtn" data-a="lernA"><span class="st-k">${icon('mix')}</span><span class="st-n">${qa.faellig}</span><span><b>Alles wiederholen</b><small>${qa.faellig ? 'fällig · ' + minuten(qa) + ' Min' : 'Nichts fällig'}</small></span></button>`;
     const tagsU = aktTids().length ? themenTags(qu.items) : '', tagsA = qa.faellig ? themenTags(qa.items) : '';
     // Lernzeit und Fragen vor dem Start wählen. Die letzte Wahl bleibt.
     // Zwei Knöpfe nebeneinander. Antippen klappt die Optionen auf, eine Wahl klappt sie wieder zu.
@@ -203,9 +206,9 @@ const heute = {
     const tage = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
     const heuteIdx = (new Date().getDay() + 6) % 7;
     const serie = st.lernSerie();
-    const wAuf2 = istAuf('woche', false);
+    const wAuf2 = istAuf('woche', true);
     const wKurz = w.n ? plural(w.aktiv, 'Tag', 'Tagen') + ', ' + plural(w.n, 'Übung', 'Übungen') + (serie >= 2 ? ', ' + serie + ' Tage am Stück' : '') : 'noch nichts geübt';
-    T.woche = `<button class="sec-auf ${wAuf2 ? 'on' : ''}" ${aufK('woche', false)}><span>Diese Woche</span><small>${esc(wKurz)}</small>${icon('chev', 'lw-chev')}</button>`;
+    T.woche = `<button class="sec-auf ${wAuf2 ? 'on' : ''}" ${aufK('woche', true)}><span>Diese Woche</span><small>${esc(wKurz)}</small>${icon('chev', 'lw-chev')}</button>`;
     if (wAuf2) T.woche += `<div class="card week">${serie >= 2 ? `<div class="serie">${icon('flame')}<span><b>${serie} Tage</b> am Stück gelernt. Ein freier Tag pro Woche bricht die Serie nicht.</span></div>` : ''}${w.n ? saeulen(w.uebTage.map((n, i) => ({ label: tage[i], n, ok: w.okTage[i], aktiv: i === heuteIdx })), { titel: 'Übungen pro Tag', legende: [['dg-voll', 'beim ersten Mal gewusst'], ['dg-hell', 'mit Hilfe oder falsch']] }) : `<div class="week-days">${w.tage.map((n, i) => `<div class="wd ${n ? 'on' : ''} ${i === heuteIdx ? 'now' : ''}"><span>${n ? icon('check') : ''}</span><small>${tage[i]}</small></div>`).join('')}</div>`}
       <div class="muted">${w.n ? 'An ' + plural(w.aktiv, 'Tag', 'Tagen') + ' gelernt, ' + plural(w.n, 'Übung', 'Übungen') + ', davon ' + w.ok + ' beim ersten Mal gewusst.' : 'Noch nichts geübt diese Woche. Fünf Minuten reichen für den Anfang.'}</div>${aq.n ? `<div class="week-ansatz">${icon('target')}<span>Ansatz sofort erkannt: <b>${aq.ok} von ${aq.n}</b>. Das ist dein wichtigster Wert.</span></div>` : ''}</div>`;
     // Lernknöpfe nebeneinander, Zeilen wie Im Unterricht und Weiter als eine Gruppe
@@ -606,7 +609,7 @@ const faecherRoot = {
     };
     const tile = f => {
       const n = f.themen.length, v = f.themen.filter(t => st.status(t.id) !== 'geplant').length, a = f.themen.filter(t => st.status(t.id) === 'aktuell').length;
-      return `<button class="ftile" data-a="fach" data-d="${esc(f.id)}" style="--fc:${f.farbe}"><span class="ftile-ic">${icon(fachIcon(f))}</span><span class="ftile-t">${esc(f.name)}</span>
+      return `<button class="ftile" data-a="fach" data-d="${esc(f.id)}" style="--fc:${f.farbe}"><span class="ftile-top"><span class="ftile-ic">${icon(fachIcon(f))}</span><span class="ftile-n">${Math.round(fachProgress(f) * 100)}<small>%</small></span></span><span class="ftile-t">${esc(f.name)}</span>
         <span class="ftile-s">${a ? a + ' aktuell · ' : ''}${n ? v + ' von ' + n + ' Themen' : 'Kommt über Einfügen'}</span>${progress(fachProgress(f), f.farbe)}</button>`;
     };
     const nAkt = st.kvGet('aktuell', []).filter(id => st.thema(id)).length;
