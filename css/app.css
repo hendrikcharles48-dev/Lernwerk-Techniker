@@ -1302,3 +1302,36 @@ input[type="text"], input[type="password"], input[type="search"], input[type="da
 .ka-leer small { display: block; color: var(--label2); font-size: 14px; margin-top: 3px; }
 .ka-stapel .card.count::before { display: none; }
 .ka-stapel .card.count.ka { padding: 14px 16px; }
+
+/* 1.55: Bewegung wie im Wallet. Karten gehen an ihrer Stelle auf, die anderen rutschen weich nach. */
+:root { --feder: cubic-bezier(.32,.72,0,1); }
+.fold { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .42s var(--feder), opacity .25s ease, visibility 0s linear .42s; }
+.fold.offen, .offen > .fold { grid-template-rows: 1fr; opacity: 1; visibility: visible; transition: grid-template-rows .42s var(--feder), opacity .3s ease .08s, visibility 0s; }
+.fold-in { min-height: 0; overflow: hidden; }
+.sk { padding: 0; margin-bottom: -24px; scroll-margin: 80px 0 110px; transition: margin .42s var(--feder), transform .2s var(--feder), box-shadow .3s; }
+.sk:last-child { margin-bottom: 0; }
+.sk.offen { margin-bottom: 12px; }
+.sk.offen:last-child { margin-bottom: 0; }
+.sk:has(> .st-kopf:active) { transform: scale(.985); }
+.st-kopf { position: relative; display: block; width: 100%; min-height: 44px; padding: 14px 120px 36px 18px; border: 0; background: none; color: inherit; font: inherit; text-align: left; transition: padding .42s var(--feder); }
+.sk:last-child:not(.offen) > .st-kopf, .sk.offen > .st-kopf { padding-bottom: 14px; }
+.st-kopf > b { display: block; font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: font-size .35s var(--feder); }
+.sk.offen > .st-kopf > b { font-size: 28px; }
+.st-rechts { position: absolute; top: 12px; right: 16px; display: flex; align-items: center; gap: 10px; }
+.st-tage { text-align: center; min-width: 40px; }
+.st-tage b { display: block; font-size: 24px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.st-tage small { font-size: 11px; }
+.st-rechts .bereit .ring-in b { font-size: 11px; color: #fff; }
+.st-rechts .bereit svg circle:first-child { stroke: rgba(255,255,255,.25); }
+.stapel:not(.ka-stapel) .sk.offen .st-rechts { opacity: 0; }
+.stapel:not(.ka-stapel) .st-rechts { transition: opacity .25s; }
+.sk-in { padding: 0 18px 18px; }
+.sk-in .st-unten { padding-top: 26px; }
+.ka-stapel .sk { --label: #fff; --label2: rgba(255,255,255,.82); --label3: rgba(255,255,255,.62); --fill: rgba(255,255,255,.16); --fill2: rgba(255,255,255,.2); --sep: rgba(255,255,255,.22); --glas: rgba(255,255,255,.14); --glas2: rgba(255,255,255,.2); --bg: rgba(255,255,255,.14); --bg2: rgba(255,255,255,.14); --accent: #fff; --shadow: none; }
+.ka-in { padding: 0 16px 14px; color: #fff; }
+.ka-in button { color: #fff; }
+.ka-in .count-abd { padding-top: 0; }
+.heute-k .fold-in > .lernwahl { margin-top: 0; }
+@media (prefers-reduced-motion: reduce) { .fold, .sk, .st-kopf, .st-kopf > b { transition: none !important; } }
+.ka-in svg { color: #fff; }
+.sk-in .st-unten { padding-top: 12px; }
